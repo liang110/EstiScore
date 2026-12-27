@@ -156,7 +156,6 @@ def test_exact_rational_all_six_objects_seven_metrics():
         "brier",
         "brier_skill_score",
     }
-    # Verify emitted prevalence and constant-prevalence Brier baseline
     row_a = scores.query("object == 'A' and metric == 'brier'").iloc[0]
     row_c = scores.query("object == 'C' and metric == 'brier'").iloc[0]
     assert np.isclose(row_a["weighted_prevalence"], 0.5, atol=1e-15)
@@ -287,12 +286,10 @@ def test_calendar_window_bca_and_multimodel_turnover():
     decl["interval"] = "bca_95"
     scores, contrasts = evaluate(decl, recs, weights, order)
     assert int(scores["n_specimens"].iloc[0]) == 8
-    # Quantitative assertions on finite ordered BCa intervals
     assert np.all(np.isfinite(scores[["ci_low", "ci_high"]].to_numpy()))
     assert (scores["ci_low"] <= scores["ci_high"] + 1e-12).all()
     assert np.all(np.isfinite(contrasts[["ci_low", "ci_high"]].to_numpy()))
 
-    # Multi-model declaration with leader turnover, top-2 margin CIs, Delta_DID, and C_vs_E/D_vs_E_B
     decl_m = copy.deepcopy(decl)
     decl_m.pop("model")
     decl_m["models"] = ["M1", "M2"]
@@ -361,7 +358,6 @@ def test_permutation_invariant_tie_aware_ranking_and_brier_minimization():
     expected_brier_leader = "Model_1" if m1_b < m2_b else "Model_2"
     assert brier_a["plugin_leader"] == expected_brier_leader
 
-    # Verify non-AUROC-only declaration still outputs rankings
     decl_brier_only = copy.deepcopy(decl_12)
     decl_brier_only["metrics"] = ["brier"]
     _, _, rk_brier = evaluate_full(decl_brier_only, preds, weights, order)
@@ -525,7 +521,6 @@ def test_leading_zero_ids_within_days_k_weights_and_stratified_weights(tmp_path:
     assert int(scores["n_participants"].iloc[0]) == 5
     assert int(scores["n_specimens"].iloc[0]) == 7
 
-    # Reject non-binary float in generate_shared_weights
     bad_y = recs_lz.copy()
     bad_y["outcome_ibd"] = 0.5
     with pytest.raises(ValueError, match="Rule 2"):
@@ -636,7 +631,6 @@ def test_weights_generator_manifest_verification_and_cli(tmp_path: Path):
     decl["min_valid_draws"] = 20
     decl_p.write_text(json.dumps(decl, indent=2), encoding="utf-8")
 
-    # --validate-only with --weights-manifest
     cmd_v = [
         sys.executable,
         str(ROOT / "estiscore.py"),
@@ -684,7 +678,6 @@ def test_weights_generator_manifest_verification_and_cli(tmp_path: Path):
     assert r_bad.returncode != 0
     assert "Rule 7" in r_bad.stderr
 
-    # Full scoring via CLI with manifest tracking
     subprocess.run(
         [
             sys.executable,
@@ -852,7 +845,6 @@ def test_native_cross_window_contrasts_and_cli(tmp_path: Path):
     with pytest.raises(ValueError, match="Rule 7"):
         evaluate_window_contrasts(decl_all, decl_30d, recs, weights, ord_drop)
 
-    # End-to-end CLI execution with --baseline-declaration and --window-contrasts-output
     preds_p = tmp_path / "preds.csv"
     weights_p = tmp_path / "weights.csv"
     order_p = tmp_path / "order.csv"

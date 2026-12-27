@@ -3,7 +3,15 @@
 Evaluate repeated predictions of a binary outcome that is constant within each participant.
 Choose eligible visits, then compare specimen weighting (A), equal participant weights
 across specimens (E) and personal means (C). The corresponding ensemble rules are B, E_B and D.
-Each paired comparison uses shared participant draws.
+Paired comparisons use the same participant draws.
+
+The [EstiScore repository](https://github.com/liang110/EstiScore) includes the evaluator
+(`estiscore.py`), the cluster-weight generator (`generate_cluster_weights.py`), the JSON Schema,
+a six-person worked example and 87 automated tests. The code is available under the [MIT licence](LICENSE).
+
+The example and the workbook checks in `scripts/reproduce_figure4.py` run without participant-level prediction archives.
+For study recomputation, `scripts/analysis.py` and `scripts/benchmarks.py` read archived inputs.
+Use `scripts/group_contrasts.py` to compute group contrasts from the example or your own files.
 
 ## Install and run the example
 
@@ -72,8 +80,10 @@ and 200 valid draws. Without a manifest the generation count is blank.
 
 ## Check the article workbook
 
+Use the accompanying Supplementary Data workbook to verify the values behind
+Figure 4 and Figure S7 and check the internal consistency of Tables S10d,e, S12ab and S19f–l.
 From the project root, replace `TABLES.xlsx` with the path to
-`EstiScore_Supplementary_Tables_S1_S21.xlsx`. No participant files are needed.
+`EstiScore_Supplementary_Tables_S1_S21.xlsx`.
 
 ```sh
 python scripts/reproduce_figure4.py TABLES.xlsx
@@ -92,16 +102,21 @@ python scripts/reproduce_figure4.py TABLES.xlsx
   for Nielsen-full L2 minus MLP differ in 134 draws on C and 81 on D. The named-pair
   intervals omit selection. A shared digest binds S10d and S19j across paths.
   The checker verifies the recorded maxima, ties and overlap counts. Recomputing
-  winners from specimen scores or stratified limits requires S10a inputs.
+  winners from specimen scores or regenerating stratified limits requires S10a inputs.
 - Other checks cover the five feature fits in S6a, site omissions, repeat sampling
   and S21c skill counts.
 
 ## Recompute from specimen predictions
 
-Request the files listed in S10a from the corresponding authors, naming the tables
-and intended use. Source study terms apply. Put `master_prediction_registry.csv.gz`,
-`master_specimen_order.csv` and `master_shared_weights_2000.csv.gz` in `inputs/`.
-Preserve file bytes for digest checks. Only the archived weight file omits zeros.
+The first three files in Table S10a are the specimen prediction registry, visit-order table
+and shared participant-weight archive. These files, the HMP2 site mapping (`hmp2_sites.csv`),
+upstream training scripts and export scripts for the R package SIAMCAT are available
+from the corresponding authors upon reasonable request under the source studies’ access terms
+(Supplementary Protocol S1C). Specify the tables and intended use.
+
+Put `master_prediction_registry.csv.gz`, `master_specimen_order.csv` and
+`master_shared_weights_2000.csv.gz` in `inputs/`. Preserve the original bytes for
+digest checks. Only the archived weight file omits zeros.
 
 ```sh
 python scripts/analysis.py --archive inputs --output results/analysis
@@ -111,7 +126,7 @@ python scripts/benchmarks.py --archive inputs --output results/benchmarks --work
 
 The first two commands generate and check S10d, S12k, S12m–o, S12s–z, S12aa,
 S12ab, S19f–j and S19l. For S12k the study script restricts each 130-person
-draw to 118 early contributors and normalises within class. S12i resamples
+draw to 118 early contributors and normalizes within class. S12i resamples
 each eligible roster directly. Standalone CLI draws sum to the roster size.
 The benchmark command checks S15c and S12l. The absolute tolerance is 1e-10.
 
@@ -127,7 +142,5 @@ python -m pip install ".[dev]"
 python -m pytest -q
 ```
 
-Table S1 lists the study environment. The [scoring code cited in the paper](https://github.com/liang110/ibd/tree/24f1d14f7599a6213ba3020cfdb3fdf47fd106e3)
-includes the evaluator, tests and workbook checks. The [study code](https://github.com/liang110/ibd/tree/cfb2d9440227671d361a005d4f43997f03f79674)
-covers training, simulations and the R SIAMCAT export. Use the evaluator for
-the mid-p rule in Supplementary Methods S3. See the [MIT licence](LICENSE).
+Table S1 lists the study environment. The evaluator implements the mid-p rule
+in Supplementary Methods S3.

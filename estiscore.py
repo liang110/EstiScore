@@ -835,8 +835,8 @@ def _score_single_model_arrays(
 
     jk_by_obj = None
     if declaration["interval"] == "bca_95":
-        # Standard leave-one-participant-out jackknife acceleration (matched to unstratified cluster resampling;
-        # under class-stratified bootstrap weights, standard LOO serves as an unstratified jackknife approximation).
+        # The leave-one-participant-out jackknife matches unstratified resampling.
+        # For class-stratified draws it approximates the acceleration.
         if int((py == 1).sum()) < 2 or int((py == 0).sum()) < 2:
             raise ValueError(
                 "bca_95 requires at least 2 positive and 2 negative eligible participants for finite jackknife (Rule 6)"
@@ -996,7 +996,7 @@ def evaluate_full(
                         }
                     )
 
-    # Permutation-invariant tie-aware multi-model ranking audit with top-2 margin 95% CIs and Delta_DID
+    # Hold the observed top two models fixed across draws for margin intervals.
     ranking_rows = []
     if len(models) >= 2:
         sorted_models = sorted(models)
@@ -1023,8 +1023,8 @@ def evaluate_full(
                 lsets = _canonical_leader_sets(mat, sorted_models)
                 plug_set = lsets[0]
                 boot_sets = lsets[1:]
-                # Canonical plug-in ordering strictly aligned with NEAR_ZERO_TOL leader sets
-                # (avoiding decimal-rounding boundary discontinuities while preserving alphabetical tie-breaks).
+                # Break ties alphabetically within each NEAR_ZERO_TOL band.
+                # Rounding first can split a band across a decimal boundary.
                 plug_vals = mat[:, 0]
                 in_leader = sorted(
                     [i for i in range(len(sorted_models)) if sorted_models[i] in plug_set],
