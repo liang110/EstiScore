@@ -1,4 +1,4 @@
-# EstiScore
+# EstiScore v1.1.4
 
 Evaluate repeated predictions of a binary outcome that is constant within each participant.
 Choose eligible visits, then compare specimen weighting (A), equal participant weights
@@ -9,18 +9,19 @@ The [EstiScore repository](https://github.com/liang110/EstiScore) includes the e
 (`estiscore.py`), the cluster-weight generator (`generate_cluster_weights.py`), the JSON Schema,
 a six-person worked example and 87 automated tests. The code is available under the [MIT licence](LICENSE).
 
-The example and the workbook checks in `scripts/reproduce_figure4.py` run without participant-level prediction archives.
-For study recomputation, `scripts/analysis.py` and `scripts/benchmarks.py` read archived inputs.
-Use `scripts/group_contrasts.py` to compute group contrasts from the example or your own files.
+## 1. Run the six-person example
 
-## Install and run the example
-
-From the repository root, use Python 3.10 or later. Install the study extra to read the workbook.
+Start in the software root with Python 3.10 or later in an active virtual environment.
+The study extra includes the workbook reader. This example needs no workbook or archives.
+The commands score all six rules, including A, E and C, and compare all visits with first specimens.
+The rejection check succeeds only if Rule 3 rejects a probability of 1.5.
 
 ```sh
 python -m pip install ".[study]"
 generate-cluster-weights --predictions examples/predictions.csv --direction DemoSrc_to_DemoTarget --draws 200 --seed 20261212 --output results/weights.csv --manifest results/weights.json
-estiscore --declaration examples/declaration.json --predictions examples/predictions.csv --order examples/order.csv --weights results/weights.csv --weights-manifest results/weights.json --output results/scores.csv --contrasts-output results/contrasts.csv --ranking-output results/rankings.csv
+python -c "import json; d=json.load(open('examples/declaration.json')); d.update(eligibility='earliest_retained',assessment_time='at_first_retained_collection'); json.dump(d,open('results/first.json','w'))"
+estiscore --declaration examples/declaration.json --predictions examples/predictions.csv --order examples/order.csv --weights results/weights.csv --weights-manifest results/weights.json --baseline-declaration results/first.json --output results/scores.csv --contrasts-output results/contrasts.csv --ranking-output results/rankings.csv --window-contrasts-output results/windows.csv
+python -c "from pathlib import Path; import subprocess as s; p=Path('results/bad.csv'); p.write_text(Path('examples/predictions.csv').read_text().replace('0.9375','1.5',1)); r=s.run('estiscore --declaration examples/declaration.json --predictions results/bad.csv --order examples/order.csv --weights results/weights.csv --validate-only'.split(),capture_output=True,text=True); print(r.stderr.splitlines()[-1]); raise SystemExit(0 if r.returncode and 'Rule 3' in r.stderr else 1)"
 ```
 
 The synthetic example has six people, two models and two runs. Expect 72 score rows,
@@ -31,7 +32,7 @@ once each for the point estimates. Match model, object and metric, then compare
 `float(point).hex()` in memory with `evaluator_hex` before writing CSV. Ranking uses the requested members of `roc_auc`,
 `ap_std_05` and `brier`. If none is requested, ranking uses all requested metrics.
 
-## Decompose follow-up by group (Figure 4e and Supplementary Protocol S1C)
+### Decompose follow-up by group (Figure 4e and Supplementary Protocol S1C)
 
 ```sh
 python scripts/group_contrasts.py --demo --output results/groups.csv
@@ -54,22 +55,22 @@ For controls alone, keep first case scores. Add `window` to `mean_step` or
 For Model_2 in the demo on C, both single-group changes are zero. AUROC rises
 from 0.6944 to 0.7500 with both means, giving a +5.56 pp interaction.
 
-For a pair, `mean_minus_median` compares signed changes. `absolute_reduction`
+Read the case reference before comparing fields. In the demo and Table S12w, mean_total keeps first case scores and changes controls from first scores to means (A_FM − A_FF). This equals first_total in Table S12s. For Nielsen-full L2 minus MLP under C, the contrast is +12.41 pp. In Table S12s, mean_total holds case means fixed (A_MM − A_MF), giving +8.02 pp. In the demo, mean_minus_median equals control_mean − control_median, the opposite sign to the gain from switching to medians. `absolute_reduction`
 compares their magnitudes. `C_minus_D` pairs the same draws across paths.
 Use `input_mode` to distinguish the examples. Both have the same declaration
 digest. Each output records eligibility, assessment time, calendar limit, counts
 and runs. The examples have eight generation rejections, zero input rejections
 and 200 valid draws. Without a manifest the generation count is blank.
 
-## Input checks
+### Input checks
 
 - Use unique headers, finite decimal probabilities in [0, 1] and nonempty identifiers
-  without surrounding whitespace. Include every model, run and specimen before visit filtering.
+  without surrounding whitespace. Include every model, run and specimen before visit filtering. Compare against an independent roster to detect specimens missing from all runs.
   Use `--validate-only` to check the inputs without writing scores.
 - For restricted eligibility, supply `--order` with the declared key. Days must be
   nondecreasing by rank when both fields are present. Calendar limits are inclusive.
   In Python, use `json.loads(text, parse_float=Decimal)` and preserve decimal days.
-- Supply a nonnegative integer count for each participant and draw, including zeros.
+- Supply a nonnegative integer count for each participant and draw, including zeros. Each draw must sum to U, the eligible roster size.
   Numeric draw IDs such as 0 and 00 refer to the same draw. A stratified draw must
   preserve both class sizes. The manifest checks the roster, labels, direction and
   multiplicities. The CLI also verifies the file digest.
@@ -78,21 +79,16 @@ and 200 valid draws. Without a manifest the generation count is blank.
   metric and either C with E or D with E_B. Use distinct paths for each output.
   The optional `--window-contrasts-output` names the paired CSV.
 
-## Check the article workbook
+## 2. Check the workbook without archives
 
-Use the accompanying Supplementary Data workbook to verify the values behind
-Figure 4 and Figure S7 and check the internal consistency of Tables S10d,e, S12ab and S19f–l.
-From the project root, replace `TABLES.xlsx` with the path to
-`EstiScore_Supplementary_Tables_S1_S21.xlsx`.
+Replace TABLES.xlsx with the path to `EstiScore_Supplementary_Tables_S1_S21.xlsx`.
+
+With Supplementary Data alone, scripts/reproduce_figure4.py recomputes 69 paired estimates and 138 interval limits for Figures 4a,b,e and S7b from S10d and compares them with S10e, S12m, S12s and S12w. It checks paired day-14 and day-90 contrasts (S12k, S12n, S12aa, S12ab) and verifies point rankings for 45 pairs, top-five overlap and saved winner events in Figure S7g (S19f–j, S19l). It also checks internal consistency in S19k, S12p, S4/S6/S6a, S16a and S21c. This check does not reconstruct Figures 4c,d or S7c–f or derive within-draw winners from specimen predictions.
 
 ```sh
 python scripts/reproduce_figure4.py TABLES.xlsx
 ```
 
-- **Figure 4 and Figure S7.** The checker uses the observation and 2,000 paired
-  draws in S10d to check 69 estimates and 138 interval limits in S10e. Match
-  S12w `mean_total` to S12s `first_total` on C by source and model. Both use first
-  case scores. S12s `mean_total` uses case means. Check `case_reference` before joining.
 - **Days 14 and 90.** S12ab covers the same 91 cases and 27 controls. Row 0 contains
   the observed AUROCs. Subtract the day-14 value from the day-90 value within
   each draw for C, E and C minus E. The checker takes the 2.5th and 97.5th
@@ -106,41 +102,25 @@ python scripts/reproduce_figure4.py TABLES.xlsx
 - Other checks cover the five feature fits in S6a, site omissions, repeat sampling
   and S21c skill counts.
 
-## Recompute from specimen predictions
+## 3. Recompute from specimen predictions
 
-The first three files in Table S10a are the specimen prediction registry, visit-order table
-and shared participant-weight archive. These files, the HMP2 site mapping (`hmp2_sites.csv`),
-upstream training scripts and export scripts for the R package SIAMCAT are available
-from the corresponding authors upon reasonable request under the source studies’ access terms
-(Supplementary Protocol S1C). Specify the tables and intended use.
+The corresponding authors provide the specimen prediction registry, visit-order table, shared participant weights, HMP2 site mapping (hmp2_sites.csv), upstream training scripts and SIAMCAT export scripts upon reasonable request under the source studies’ access terms (Supplementary Protocol S1C). Specify the tables and intended use.
 
 Put `master_prediction_registry.csv.gz`, `master_specimen_order.csv` and
 `master_shared_weights_2000.csv.gz` in `inputs/`. Preserve the original bytes for
-digest checks. Only the archived weight file omits zeros.
+digest checks. Only the study archive reader restores omitted zero weights automatically.
+
 
 ```sh
 python scripts/analysis.py --archive inputs --output results/analysis
 python scripts/reproduce_figure4.py TABLES.xlsx --results results/analysis
-python scripts/benchmarks.py --archive inputs --output results/benchmarks --workbook TABLES.xlsx
+python scripts/benchmarks.py --archive inputs --output results/checks --workbook TABLES.xlsx
 ```
 
-The first two commands generate and check S10d, S12k, S12m–o, S12s–z, S12aa,
-S12ab, S19f–j and S19l. For S12k the study script restricts each 130-person
-draw to 118 early contributors and normalizes within class. S12i resamples
-each eligible roster directly. Standalone CLI draws sum to the roster size.
-The benchmark command checks S15c and S12l. The absolute tolerance is 1e-10.
+With the first three Table S10a archives, scripts/analysis.py regenerates 21 core tables. Run scripts/reproduce_figure4.py with --results results/analysis to compare S10d, S12k, S12m–o, S12s–z, S12aa, S12ab, S19f–j and S19l against the workbook. Adding --sites inputs/hmp2_sites.csv to analysis.py extends the comparison to S19k and five single-site omissions in S12p. The automated CSV comparison excludes “Omit both MGH sites” because analysis.py outputs single-site omissions. Run scripts/benchmarks.py to recompute and check S12l and S15c.
 
-For S12p and S19k, add `--sites inputs/hmp2_sites.csv` to the analysis command
-and repeat the check with `--results`. “Omit MGH” excludes the adult site only.
-The five fits in S6a require the separate prediction files listed in S10a.
-Keep study inputs and generated results outside version control.
+For S12k the script restricts each 130-person draw to 118 early contributors and renormalizes weights by Equation (S5), equivalent to within-class normalization for AUROC. S12i resamples each eligible roster directly. The absolute tolerance is 1e-10. “Omit MGH” excludes the adult site only. The five fits in S6a require separate prediction files listed in S10a. Keep study inputs and results outside version control.
 
 ## Tests and study code
 
-```sh
-python -m pip install ".[dev]"
-python -m pytest -q
-```
-
-Table S1 lists the study environment. The evaluator implements the mid-p rule
-in Supplementary Methods S3.
+The dev extra includes pytest. Table S1 lists the study environment. The evaluator implements the mid-p rule in Supplementary Methods S3.
